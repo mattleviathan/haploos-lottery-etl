@@ -12,8 +12,11 @@ use App\Models\InboundFile;
 /**
  * settlement-<date>.csv
  *
- * Semicolon-separated, unquoted, with a header row and a trailing separator
- * on every line. One row per bank transfer, upserted on bankTransactionId.
+ * Ericsson's end-of-day "Settlement Report": successful bank settlements,
+ * including manually completed ones. Semicolon-separated, unquoted, with a
+ * header row and a trailing separator on every line. Upserted on
+ * bankTransactionId, which Ericsson prefixes with "M-" when the transfer was
+ * finished manually.
  */
 class SettlementParser implements FileParser
 {

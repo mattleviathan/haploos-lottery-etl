@@ -5,9 +5,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Ericsson has not documented these files; the layouts were inferred from
- * the files themselves. Datetimes are stored exactly as sent: Ericsson does
- * not state a timezone and none has been confirmed.
+ * Layouts follow Ericsson's "System Reports, Ericsson Wallet Platform"
+ * interwork description (25/155 19-CSH 109 698/4 Uen PAA4, an excerpt marked
+ * preliminary) checked against the files actually received. Datetimes are
+ * stored exactly as sent: the document does not state a timezone.
  */
 return new class extends Migration
 {
@@ -24,16 +25,22 @@ return new class extends Migration
             $table->string('first_name')->nullable();
             $table->string('last_name')->nullable();
             $table->string('id_document_type', 20)->nullable();
+            $table->date('id_document_issued_on')->nullable();
+            $table->date('id_document_expires_on')->nullable();
             $table->date('date_of_birth')->nullable();
-            $table->string('nationality', 100)->nullable();
+            $table->string('country_of_birth', 100)->nullable();
             $table->string('gender', 20)->nullable();
             $table->string('address_line1')->nullable();
             $table->string('address_line2')->nullable();
+            $table->string('address_line3')->nullable();
+            $table->string('address_line4')->nullable();
+            $table->string('address_line5')->nullable();
             $table->string('city', 100)->nullable();
-            $table->string('occupation')->nullable();
+            $table->string('profession')->nullable();
             $table->string('status', 30);
             $table->string('profile', 100);
-            $table->string('country', 10)->nullable();
+            $table->string('nationality', 100)->nullable();
+            $table->string('country_of_residence', 100)->nullable();
             $table->dateTime('source_as_of');
             $table->foreignId('inbound_file_id')->constrained();
             $table->timestamps();

@@ -12,13 +12,17 @@ use App\Models\InboundFile;
 /**
  * transaction_<from>_<to>.csv
  *
- * Semicolon-separated, quoted, with a header row. Columns are matched by
- * name because Ericsson has sent more than one layout (an older one has 26
- * columns, the current one 43); columns a file lacks are stored as null.
- * Reporting windows overlap, so rows are upserted on TransactionID.
+ * Ericsson's "Basic Financial Transaction Report": semicolon-separated,
+ * quoted, with a header row. The report has eight versions with different
+ * column sets, and we have received more than one, so columns are matched by
+ * name; columns a file lacks are stored as null and unknown ones are ignored.
  *
- * Not loaded: From/ToIdentificationNumber (government ID numbers) and
- * LocationData1-7 (always empty so far).
+ * Ericsson appends to these files through the day and windows overlap, so
+ * rows are upserted on TransactionID. FinancialTransactionID is not unique:
+ * a PARTIAL_REVERSAL and its DEBT_COLLECTION entries share one.
+ *
+ * Not loaded: From/ToIdentificationNumber and LocationData1-7, which
+ * Ericsson sends encrypted, and only when a certificate has been set up.
  */
 class TransactionParser implements FileParser
 {

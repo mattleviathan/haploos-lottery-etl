@@ -22,8 +22,10 @@ produce the daily file for Piermont Bank. There is no web server.
 
 ## What gets loaded
 
-Ericsson has not documented its files; the layouts were worked out from the
-files themselves, so treat the column meanings as inferred.
+Layouts follow Ericsson's "System Reports, Ericsson Wallet Platform"
+interwork description (25/155 19-CSH 109 698/4 Uen PAA4). We only have an
+excerpt, marked preliminary, so the files actually received are the final
+authority; where they differ from the document the parsers follow the files.
 
 | File | Table | How it is loaded |
 |---|---|---|
@@ -36,9 +38,11 @@ Everything else (`*.sha`, the dormant/inactive/passive account lists, system
 balances and the daily aggregate reports) has no parser and is recorded as
 `unrecognized`.
 
-- Government ID numbers (account holder column 5, `From`/`ToIdentificationNumber`)
-  are deliberately not loaded.
-- Datetimes are stored as sent. Ericsson does not state a timezone.
+- Government ID numbers (account holder `identificationnumber`,
+  `From`/`ToIdentificationNumber`) are deliberately not loaded.
+- Datetimes are stored as sent. Ericsson's document does not state a timezone.
+- The `*.sha` files are Ericsson's signatures of the report files. They are
+  not verified.
 - Rows from a newer file are never overwritten by an older one, so any file
   can be re-run safely.
 

@@ -63,8 +63,8 @@ class ParsersTest extends TestCase
     {
         $defaults = [
             'Version' => '1.0', 'DateTime' => '2026-11-06 14:03:22', 'FromID' => '700001', 'ToID' => '700002',
-            'FromFee' => '0.00', 'TransferType' => 'CASH_OUT', 'Amount' => '12.50', 'Currency' => 'USD',
-            'TransactionStatus' => 'COMPLETED',
+            'FromFee' => '0.00', 'TransferType' => 'TRANSFER', 'Amount' => '12.50', 'Currency' => 'USD',
+            'TransactionStatus' => 'COMMITTED',
         ];
 
         return $header."\n".implode("\n", array_map(fn ($row) => $this->transactionLine($header, $row + $defaults), $rows))."\n";
@@ -75,7 +75,7 @@ class ParsersTest extends TestCase
         $this->upload('transaction_20261106_000000_20261107_000000.csv', $this->transactionFile(
             self::TRANSACTION_HEADER,
             ['TransactionID' => '5000001', 'FinancialTransactionID' => '900001', 'ToUsername' => 'funding', 'FromIdentificationNumber' => 'X1234567', 'Comment' => 'Has; a separator'],
-            ['TransactionID' => '5000002', 'Amount' => '100.00', 'TransactionStatus' => 'FAILED'],
+            ['TransactionID' => '5000002', 'Amount' => '100.00', 'TransactionStatus' => 'ROLLEDBACK'],
         ));
 
         $this->artisan('etl:ingest')->assertSuccessful();
@@ -113,21 +113,21 @@ class ParsersTest extends TestCase
     public function test_overlapping_windows_update_a_transaction_but_an_older_file_never_overwrites(): void
     {
         $this->upload('transaction_20261101_000000_20261102_000000.csv', $this->transactionFile(
-            self::TRANSACTION_HEADER, ['TransactionID' => '5000001', 'TransactionStatus' => 'PENDING'],
+            self::TRANSACTION_HEADER, ['TransactionID' => '5000001', 'TransactionStatus' => 'TIMEDOUT'],
         ), ageSeconds: 900);
         $this->upload('transaction_20261101_190000_20261102_190000.csv', $this->transactionFile(
-            self::TRANSACTION_HEADER, ['TransactionID' => '5000001', 'TransactionStatus' => 'COMPLETED'],
+            self::TRANSACTION_HEADER, ['TransactionID' => '5000001', 'TransactionStatus' => 'COMMITTED'],
         ), ageSeconds: 300);
 
         $this->artisan('etl:ingest')->assertSuccessful();
 
-        $this->assertSame('COMPLETED', DB::table('wallet_transactions')->sole()->status);
+        $this->assertSame('COMMITTED', DB::table('wallet_transactions')->sole()->status);
 
         // Re-running the earlier file must not bring the old status back.
         $earlier = InboundFile::where('filename', 'like', '%20261102_000000.csv')->sole();
         $this->artisan('etl:process', ['--file' => $earlier->id])->assertSuccessful();
 
-        $this->assertSame('COMPLETED', DB::table('wallet_transactions')->sole()->status);
+        $this->assertSame('COMMITTED', DB::table('wallet_transactions')->sole()->status);
         $this->assertSame(0, $earlier->refresh()->rows_loaded);
     }
 
@@ -229,7 +229,7 @@ class ParsersTest extends TestCase
 
     public function test_account_holders_hold_the_latest_snapshot(): void
     {
-        $player = fn (string $status, string $city) => '"Pat","Example","700001","ID","X1234567","DRLC","","","1985-03-15","United States","FEMALE","1 Example Street","Apt 2","","","","'.$city.'","Tester","'.$status.'","HaploosOHUserProfile","ZZ","US"';
+        $player = fn (string $status, string $city) => '"Pat","Example","700001","ID","X1234567","DRLC","2020-01-31","2028-01-31T00:00:00.000+01:00","1985-03-15","Canada","FEMALE","1 Example Street","Apt 2","","","Line 5","'.$city.'","Tester","'.$status.'","HaploosOHUserProfile","CA","US"';
         $service = '"OH Example Account","","examplefundingOH","USER","","","","","","","","","","","","","","","ACTIVE","External Service Provider Profile","",""';
 
         $this->upload('accountholderdata-2026-11-23T03:00:20.007-06:00.v2.csv', $player('ACTIVE', 'Columbus')."\n{$service}\n", ageSeconds: 900);
@@ -246,7 +246,13 @@ class ParsersTest extends TestCase
         $this->assertSame('DRLC', $holder->id_document_type);
         $this->assertSame('CLOSED', $holder->status);
         $this->assertSame('Dayton', $holder->city);
-        $this->assertSame('US', $holder->country);
+        $this->assertSame('2020-01-31', $holder->id_document_issued_on);
+        $this->assertSame('2028-01-31', $holder->id_document_expires_on);
+        $this->assertSame('Canada', $holder->country_of_birth);
+        $this->assertSame('Line 5', $holder->address_line5);
+        $this->assertSame('Tester', $holder->profession);
+        $this->assertSame('CA', $holder->nationality);
+        $this->assertSame('US', $holder->country_of_residence);
         $this->assertSame('2026-11-24 09:00:20', $holder->source_as_of);
         $this->assertStringNotContainsString('X1234567', json_encode($holder), 'ID numbers are not loaded.');
 

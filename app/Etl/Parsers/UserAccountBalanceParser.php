@@ -12,9 +12,10 @@ use App\Models\InboundFile;
 /**
  * user-account-balances-<date>.csv
  *
- * Semicolon-separated, unquoted, with a header row and a trailing separator
- * on every line. Each daily file lists every wallet; all of them are kept,
- * one row per account per report date.
+ * Ericsson's end-of-day "User Account Balances" report. Semicolon-separated,
+ * unquoted, with a header row and a trailing separator on every line. Each
+ * daily file lists every wallet; all of them are kept, one row per account
+ * per report date.
  */
 class UserAccountBalanceParser implements FileParser
 {
