@@ -21,8 +21,8 @@ class InboundFile extends Model
     }
 
     /**
-     * Files still waiting to be loaded, oldest first. The files are deltas,
-     * so they must be applied in the order Ericsson produced them.
+     * Files still waiting to be loaded, oldest first. Parsers do not rely on
+     * this order; it just keeps runs predictable.
      */
     public function scopePending(Builder $query): void
     {

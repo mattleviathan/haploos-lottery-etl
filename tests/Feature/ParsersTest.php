@@ -110,6 +110,27 @@ class ParsersTest extends TestCase
         $this->assertNull($row->from_loyalty_fee);
     }
 
+    public function test_a_header_wrapped_inside_a_column_name_is_still_read(): void
+    {
+        // As received from Ericsson: the header breaks inside "Amount" and
+        // is followed by a blank line.
+        $header = str_replace('"Amount"', "\"Amoun\nt\"", self::OLD_TRANSACTION_HEADER);
+        $row = $this->transactionLine(self::OLD_TRANSACTION_HEADER, [
+            'Version' => '4.0', 'TransactionID' => '6000001', 'DateTime' => '2026-11-26 20:15:00',
+            'TransferType' => 'TRANSFER', 'Amount' => '42.00', 'Currency' => 'USD', 'TransactionStatus' => 'COMMITTED',
+        ]);
+
+        $this->upload('transaction_20261126_190000_20261127_190000.csv', "{$header}\n\n{$row}\n");
+
+        $this->artisan('etl:ingest')->assertSuccessful();
+
+        $transaction = DB::table('wallet_transactions')->sole();
+        $this->assertSame('42.0000', $transaction->amount);
+        $this->assertSame('USD', $transaction->currency);
+        $this->assertSame('2026-11-27 19:00:00', $transaction->source_as_of);
+        $this->assertSame(1, InboundFile::sole()->rows_total);
+    }
+
     public function test_overlapping_windows_update_a_transaction_but_an_older_file_never_overwrites(): void
     {
         $this->upload('transaction_20261101_000000_20261102_000000.csv', $this->transactionFile(
@@ -216,9 +237,16 @@ class ParsersTest extends TestCase
             '20261124_000000;1000001;700001;;OH Player Account Profile;Mobile Money;ACTIVE;7.25;USD;OH;20261123_090000;',
         ])."\n", ageSeconds: 300);
 
+        // A different report whose name merely starts the same way.
+        $this->upload('user-account-balances-extended-20261124_000000.csv', "reportDate;accountId;\n", ageSeconds: 200);
+
         $this->artisan('etl:ingest')->assertSuccessful();
         $this->artisan('etl:process', ['--file' => InboundFile::orderBy('id')->first()->id])->assertSuccessful();
 
+        $this->assertSame(
+            InboundFileStatus::Unrecognized,
+            InboundFile::where('filename', 'like', '%extended%')->sole()->status,
+        );
         $this->assertSame(3, DB::table('account_balances')->count());
         $this->assertSame(
             ['10.0000', '7.2500'],

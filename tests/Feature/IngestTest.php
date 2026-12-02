@@ -111,7 +111,7 @@ class IngestTest extends TestCase
         $this->assertSame(['a', 'b', 'c'], LineCountingParser::$lines);
     }
 
-    public function test_a_failed_file_rolls_back_and_blocks_later_files(): void
+    public function test_a_failed_file_rolls_back_without_blocking_later_files(): void
     {
         $this->upload('TEST_1.csv', "a\nBOOM\n", ageSeconds: 900);
         $this->upload('TEST_2.csv', "c\n", ageSeconds: 300);
@@ -121,8 +121,8 @@ class IngestTest extends TestCase
         $first = InboundFile::where('filename', 'TEST_1.csv')->sole();
         $this->assertSame(InboundFileStatus::Failed, $first->status);
         $this->assertStringContainsString('Bad line 2', $first->error);
-        $this->assertSame(0, OutboundFile::count(), 'The parser\'s writes should have been rolled back.');
-        $this->assertSame(InboundFileStatus::Discovered, InboundFile::where('filename', 'TEST_2.csv')->sole()->status);
+        $this->assertSame(InboundFileStatus::Processed, InboundFile::where('filename', 'TEST_2.csv')->sole()->status);
+        $this->assertSame(1, OutboundFile::count(), 'Only the good file\'s writes should have been kept.');
 
         // Once the file is fixed and re-sent, both load.
         $first->delete();

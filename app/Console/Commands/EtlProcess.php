@@ -21,6 +21,8 @@ class EtlProcess extends Command
             ? InboundFile::whereKey($this->option('file'))->get()
             : InboundFile::pending()->get();
 
+        $failed = 0;
+
         foreach ($files as $file) {
             $parser = $processor->parserFor($file);
 
@@ -42,15 +44,17 @@ class EtlProcess extends Command
 
                 report($e);
                 $this->error("Failed {$file->filename}: {$e->getMessage()}");
+                $failed++;
 
-                // The files are deltas: loading later ones over a gap would
-                // corrupt the data, so stop until this one is fixed.
-                return self::FAILURE;
+                // Carry on: no parser depends on an earlier file having
+                // loaded, so one bad file must not hold up the rest. It
+                // stays pending and is retried on every run.
+                continue;
             }
 
             $this->line("Loaded {$file->filename}: {$result->rowsLoaded}/{$result->rowsTotal} rows");
         }
 
-        return self::SUCCESS;
+        return $failed ? self::FAILURE : self::SUCCESS;
     }
 }

@@ -39,7 +39,8 @@ return [
         'accountholderdata-*.csv' => AccountHolderParser::class,
         'transaction_*.csv' => TransactionParser::class,
         'settlement-*.csv' => SettlementParser::class,
-        'user-account-balances-*.csv' => UserAccountBalanceParser::class,
+        // The digit keeps this from also matching user-account-balances-extended-*.
+        'user-account-balances-[0-9]*.csv' => UserAccountBalanceParser::class,
     ],
 
 ];

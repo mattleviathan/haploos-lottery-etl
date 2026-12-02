@@ -49,7 +49,10 @@ final class Csv
                     array_pop($fields);
                 }
 
-                $header = array_map(trim(...), $fields);
+                // Ericsson's transaction files sometimes arrive with the
+                // header wrapped onto a second line in the middle of a
+                // quoted column name ("Amoun\nt"), so drop line breaks.
+                $header = array_map(fn ($name) => trim(str_replace(["\r", "\n"], '', $name)), $fields);
 
                 if ($missing = array_diff($required, $header)) {
                     throw new InvalidFileException('Header is missing column(s): '.implode(', ', $missing));

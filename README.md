@@ -15,8 +15,9 @@ produce the daily file for Piermont Bank. There is no web server.
 2. `etl:process` loads pending files oldest first. Encrypted files
    (`.gpg`, `.pgp`, `.asc`) are decrypted by piping `gpg` straight into the
    parser, so plaintext never touches disk. Each file loads in one database
-   transaction. If a file fails, the run stops there, because the files are
-   deltas and must be applied in order; it is retried on the next run.
+   transaction. If a file fails, nothing from it is kept, the run carries
+   on with the remaining files, and the failed file is retried on the next
+   run. Parsers must therefore not depend on files loading in order.
 
 `php artisan etl:process --file=ID` re-runs one file regardless of status.
 
