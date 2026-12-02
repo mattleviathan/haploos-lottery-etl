@@ -45,13 +45,32 @@ return [
     ],
 
     /*
-    | ASSUMED: how Ericsson transfer types map to Alloy's process_method and
-    | category. `in` is the category when money enters the cardholder's
-    | account, `out` when it leaves. Types not listed use `default`. Valid
-    | combinations are in the appendix of Alloy's mapping workbook.
+    | ASSUMED: how Ericsson transfer types map to Alloy's [process_method,
+    | category]. `in` applies when money enters the cardholder's account,
+    | `out` when it leaves; `reversal` sets is_reversal ("the transaction is
+    | a refund"). Types not listed use `default`. Valid combinations are in
+    | the appendix of Alloy's mapping workbook, which allows an empty
+    | process_method; that is used for adjustments, which fit none of them.
+    |
+    | The keys are every transfer type seen in Ericsson's files so far.
     */
     'transfer_types' => [
-        'default' => ['process_method' => 'P2P', 'in' => 'Deposit', 'out' => 'Withdrawal'],
+        'default' => ['in' => ['P2P', 'Deposit'], 'out' => ['P2P', 'Withdrawal']],
+
+        'CARD_DEBIT' => ['in' => ['Card', 'Purchase Return'], 'out' => ['Card', 'Purchase']],
+        'CARD_DEBIT_REVERSAL' => ['in' => ['Card', 'Purchase Return'], 'out' => ['Card', 'Purchase'], 'reversal' => true],
+        'CARD_REFUND' => ['in' => ['Card', 'Purchase Return'], 'out' => ['Card', 'Purchase'], 'reversal' => true],
+        'CARD_REFUND_REVERSAL' => ['in' => ['Card', 'Purchase Return'], 'out' => ['Card', 'Purchase'], 'reversal' => true],
+
+        // Prize money loaded to the wallet. No Alloy method describes a
+        // book transfer from our funding account, so P2P is the nearest.
+        'CUSTOM_PAYOUT' => ['in' => ['P2P', 'Deposit'], 'out' => ['P2P', 'Withdrawal']],
+
+        'ACCOUNT_INACTIVITY_FEE' => ['in' => [null, 'Adjustment'], 'out' => ['Internal', 'Service Charge']],
+        'REVERSAL_FEE' => ['in' => [null, 'Adjustment'], 'out' => ['Internal', 'Service Charge']],
+
+        'ADJUSTMENT' => ['in' => [null, 'Adjustment'], 'out' => [null, 'Adjustment']],
+        'ADJUSTMENT_COMMISSIONING' => ['in' => [null, 'Adjustment'], 'out' => [null, 'Adjustment']],
     ],
 
     // Fees are sent as their own transactions.
@@ -59,12 +78,15 @@ return [
 
     // Ericsson transaction status => Alloy status. Anything else is sent
     // with a blank status and the raw value in status_detail.
+    // COMPLETED, FAILED and ONGOING are what the files contain; the other
+    // three are the ones Ericsson's document lists.
     'transaction_statuses' => [
+        'COMPLETED' => 'Completed',
+        'FAILED' => 'Rejected',
+        'ONGOING' => 'Pending',
         'COMMITTED' => 'Completed',
         'ROLLEDBACK' => 'Cancelled',
         'TIMEDOUT' => 'Declined',
-        'PENDING' => 'Pending',
-        'FAILED' => 'Rejected',
     ],
 
     // Ericsson account status => Alloy's preferred values.

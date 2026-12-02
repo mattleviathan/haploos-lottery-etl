@@ -212,7 +212,7 @@ class PiermontExportTest extends TestCase
         $this->lotteryUser('700002');
         $this->transaction('5000001', [
             'from_id' => '700001', 'from_account' => 'FRI:1000001/MM', 'from_fee' => '1.50',
-            'to_id' => '700002', 'to_account' => 'FRI:1000002/MM', 'status' => 'ROLLEDBACK',
+            'to_id' => '700002', 'to_account' => 'FRI:1000002/MM', 'status' => 'FAILED',
         ]);
         $this->transaction('5000002', ['from_id' => '700001', 'from_account' => 'FRI:1000001/MM', 'to_id' => '900001', 'status' => 'SOMETHING_NEW']);
 
@@ -225,7 +225,7 @@ class PiermontExportTest extends TestCase
         $this->assertEqualsCanonicalizing(['5000001-from', '5000001-from-fee', '5000001-to', '5000002'], $rows->keys()->map(fn ($key) => (string) $key)->all());
         $this->assertSame('-2500', $rows['5000001-from']['amount']);
         $this->assertSame('Withdrawal', $rows['5000001-from']['category']);
-        $this->assertSame('Cancelled', $rows['5000001-from']['status']);
+        $this->assertSame('Rejected', $rows['5000001-from']['status']);
         $this->assertSame('2500', $rows['5000001-to']['amount']);
         $this->assertSame('1000002', $rows['5000001-to']['external_account_id']);
         $this->assertSame('-150', $rows['5000001-from-fee']['amount']);
@@ -234,6 +234,30 @@ class PiermontExportTest extends TestCase
         $this->assertSame('TRANSFER_FEE', $rows['5000001-from-fee']['type_code']);
         $this->assertSame('', $rows['5000002']['status']);
         $this->assertSame('SOMETHING_NEW', $rows['5000002']['status_detail']);
+    }
+
+    public function test_transfer_types_are_classified_for_alloy(): void
+    {
+        $this->holder('700001');
+        $this->lotteryUser('700001');
+        $spend = ['from_id' => '700001', 'from_account' => 'FRI:1000001/MM', 'to_id' => '900001', 'to_account' => 'FRI:9000001/MM'];
+
+        $this->transaction('1', $spend + ['transfer_type' => 'CARD_DEBIT', 'status' => 'COMPLETED']);
+        $this->transaction('2', ['transfer_type' => 'CARD_DEBIT_REVERSAL', 'status' => 'ONGOING']);
+        $this->transaction('3', ['transfer_type' => 'CUSTOM_PAYOUT']);
+        $this->transaction('4', $spend + ['transfer_type' => 'REVERSAL_FEE']);
+        $this->transaction('5', ['transfer_type' => 'ADJUSTMENT']);
+
+        $this->artisan('piermont:export', ['--date' => '2026-12-02'])->assertSuccessful();
+
+        $rows = collect($this->delivered('transactions_2026-12-02.csv'))
+            ->mapWithKeys(fn ($row) => [$row['external_transaction_id'] => [$row['process_method'], $row['category'], $row['is_reversal'], $row['status']]]);
+
+        $this->assertSame(['Card', 'Purchase', '0', 'Completed'], $rows[1]);
+        $this->assertSame(['Card', 'Purchase Return', '1', 'Pending'], $rows[2]);
+        $this->assertSame(['P2P', 'Deposit', '0', 'Completed'], $rows[3]);
+        $this->assertSame(['Internal', 'Service Charge', '0', 'Completed'], $rows[4]);
+        $this->assertSame(['', 'Adjustment', '0', 'Completed'], $rows[5]);
     }
 
     public function test_ericsson_times_are_converted_from_the_configured_timezone(): void

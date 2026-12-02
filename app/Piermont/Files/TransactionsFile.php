@@ -73,12 +73,15 @@ class TransactionsFile extends EventFile
                 $map = config("piermont.transfer_types.{$t->transfer_type}") ?? config('piermont.transfer_types.default');
 
                 if ($cents !== 0) {
+                    [$method, $category] = $cents > 0 ? $map['in'] : $map['out'];
+
                     $records[$id] = $this->record($t, $side, $id, $cents, [
-                        'process_method' => $map['process_method'],
-                        'category' => $cents > 0 ? $map['in'] : $map['out'],
+                        'process_method' => $method,
+                        'category' => $category,
                         'description' => $t->comment ?? $t->transaction_text ?? Str::headline(strtolower($t->transfer_type)),
                         'type_code' => $t->transfer_type,
                         'type_description' => Str::headline(strtolower($t->transfer_type)),
+                        'is_reversal' => empty($map['reversal']) ? 0 : 1,
                     ]);
                 } else {
                     $this->warn('Transactions with a zero amount (not sent; Alloy requires non-zero)');
@@ -93,6 +96,7 @@ class TransactionsFile extends EventFile
                         'description' => "Fee for transaction {$t->transaction_id}",
                         'type_code' => "{$t->transfer_type}_FEE",
                         'type_description' => Str::headline(strtolower($t->transfer_type)).' Fee',
+                        'is_reversal' => 0,
                     ]);
                 }
             }
@@ -118,7 +122,6 @@ class TransactionsFile extends EventFile
             'external_entity_id' => $t->{"{$side}_id"},
             'external_account_id' => $this->accountId($t->{"{$side}_account"}),
             ...$classification,
-            'is_reversal' => str_contains($t->transfer_type, 'REVERSAL') ? 1 : 0,
             'status' => $status,
             'status_detail' => $t->status,
             'counterparty.external_counterparty_id' => $counterparty['external_counterparty_id'],
