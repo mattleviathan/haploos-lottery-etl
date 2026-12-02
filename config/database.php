@@ -64,6 +64,27 @@ return [
             ]) : [],
         ],
 
+        // The lottery web app's database (../lottery). Read-only here: it
+        // supplies the cardholder details Ericsson's exports leave out.
+        'lottery' => [
+            'driver' => 'mysql',
+            'host' => env('LOTTERY_DB_HOST', '127.0.0.1'),
+            'port' => env('LOTTERY_DB_PORT', '3306'),
+            'database' => env('LOTTERY_DB_DATABASE'),
+            'username' => env('LOTTERY_DB_USERNAME'),
+            'password' => env('LOTTERY_DB_PASSWORD', ''),
+            'unix_socket' => env('LOTTERY_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('LOTTERY_MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

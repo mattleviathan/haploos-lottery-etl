@@ -47,6 +47,32 @@ balances and the daily aggregate reports) has no parser and is recorded as
 - Rows from a newer file are never overwritten by an older one, so any file
   can be re-run safely.
 
+## Piermont export
+
+`php artisan piermont:export` builds three CSV files for Alloy, Piermont
+Bank's transaction-monitoring vendor, and uploads them to the `piermont` SFTP
+disk in the order Alloy must load them:
+
+| File | Built from |
+|---|---|
+| `persons_<date>.csv` | `account_holders` with a cardholder profile, plus state, postal code, email and phone from the lottery database |
+| `accounts_<date>.csv` | each cardholder account's latest row in `account_balances` |
+| `transactions_<date>.csv` | `wallet_transactions`, one record per cardholder side, with fees as separate records |
+
+Each run sends only records that are new or changed since they were last
+delivered (`outbound_records` remembers what was sent). A file already
+delivered for a date is never replaced. `--dry-run` reports counts only;
+`--no-upload` writes the files to the archive for inspection without sending.
+
+The lottery database is read through the `lottery` connection
+(`LOTTERY_DB_*`); give it a user with `SELECT` on `users` only.
+
+Several values are placeholders until Piermont, Alloy and Ericsson answer;
+they are marked ASSUMED in `config/piermont.php`: the timezone of Ericsson's
+datetimes (`ETL_ERICSSON_TIMEZONE`, UTC), the NAICS code, the counterparty,
+and the mapping from Ericsson transfer types to Alloy's categories. The
+export is not scheduled yet.
+
 ## Adding a file type
 
 Write a class implementing `App\Etl\FileParser` and map a filename pattern to
