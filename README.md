@@ -1,0 +1,68 @@
+# Lottery ETL
+
+Console-only Laravel app that runs on the SFTP host. It loads the data files
+Ericsson uploads into a database the lottery web app can read, and will
+produce the daily file for Piermont Bank. There is no web server.
+
+## How ingest works
+
+`php artisan etl:ingest` (scheduled every 15 minutes) does two things:
+
+1. `etl:scan` finds new files in the inbound directory, skipping anything
+   modified in the last `ETL_STABLE_SECONDS` (it may still be uploading).
+   Each new file is hashed, copied as-is to the archive, and recorded in
+   `inbound_files`.
+2. `etl:process` loads pending files oldest first. Encrypted files
+   (`.gpg`, `.pgp`, `.asc`) are decrypted by piping `gpg` straight into the
+   parser, so plaintext never touches disk. Each file loads in one database
+   transaction. If a file fails, the run stops there, because the files are
+   deltas and must be applied in order; it is retried on the next run.
+
+`php artisan etl:process --file=ID` re-runs one file regardless of status.
+
+## What gets loaded
+
+Ericsson has not documented its files; the layouts were worked out from the
+files themselves, so treat the column meanings as inferred.
+
+| File | Table | How it is loaded |
+|---|---|---|
+| `accountholderdata-*.csv.pgp` | `account_holders` | Daily full snapshot, no header row. Upserted on identity type + identity. |
+| `transaction_<from>_<to>.csv` | `wallet_transactions` | One row per transaction, matched by header name. Upserted on `TransactionID` because windows overlap. |
+| `settlement-*.csv` | `settlements` | One row per bank transfer. Upserted on `bankTransactionId`. |
+| `user-account-balances-*.csv` | `account_balances` | Daily full snapshot, kept as history: one row per account per report date. |
+
+Everything else (`*.sha`, the dormant/inactive/passive account lists, system
+balances and the daily aggregate reports) has no parser and is recorded as
+`unrecognized`.
+
+- Government ID numbers (account holder column 5, `From`/`ToIdentificationNumber`)
+  are deliberately not loaded.
+- Datetimes are stored as sent. Ericsson does not state a timezone.
+- Rows from a newer file are never overwritten by an older one, so any file
+  can be re-run safely.
+
+## Adding a file type
+
+Write a class implementing `App\Etl\FileParser` and map a filename pattern to
+it in `config/etl.php` under `parsers`. Files matching no pattern are recorded
+as `unrecognized` and do not block anything.
+
+## Local development
+
+PHP runs on the host; only MySQL is in Docker (port 3320).
+
+```bash
+docker compose up -d
+php artisan migrate
+php artisan test      # needs gpg installed
+```
+
+## Server setup
+
+- Run the app as its own unix user, not the account Ericsson logs in with.
+- `ETL_INBOUND_PATH`: Ericsson's upload directory, group-readable by the app user.
+- `ETL_ARCHIVE_PATH`: a directory only the app user can read.
+- `ETL_GPG_HOME`: a mode-700 keyring containing the private key
+  (`gpg --homedir "$ETL_GPG_HOME" --import private.asc`).
+- Cron for the app user: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`

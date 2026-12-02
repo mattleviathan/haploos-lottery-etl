@@ -1,0 +1,20 @@
+# Local development database only. PHP runs on the host.
+services:
+    mysql:
+        image: 'mysql:8.0'
+        ports:
+            - '${FORWARD_DB_PORT:-3320}:3306'
+        environment:
+            MYSQL_ROOT_PASSWORD: 'secret'
+            MYSQL_DATABASE: 'lottery_etl'
+            MYSQL_USER: 'etl'
+            MYSQL_PASSWORD: 'secret'
+        volumes:
+            - 'etl-mysql:/var/lib/mysql'
+            - './docker/create-testing-database.sql:/docker-entrypoint-initdb.d/10-testing.sql'
+        healthcheck:
+            test: ['CMD', 'mysqladmin', 'ping', '-psecret']
+            retries: 10
+            timeout: 5s
+volumes:
+    etl-mysql:
